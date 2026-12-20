@@ -231,95 +231,71 @@ function isAllowedLicense(license) {
 }
 
 async function searchMovies(reset = true) {
+if (loading) return;
 
- if (loading) return;
+if (reset) {
+currentPage = 1;
+moviesElement.innerHTML = "";
+currentQuery = document.getElementById("searchInput").value.trim();
+}
 
- if (reset) {
+loading = true;
+statusElement.textContent = "Ищем фильмы...";
 
-  currentPage = 1;
+try {
+const params = new URLSearchParams();
 
-  moviesElement.innerHTML = "";
+let query =
+  'mediatype:movies AND ' +
+  '(licenseurl:http*publicdomain* OR licenseurl:http*by*)';
 
-  currentQuery = document.getElementById("searchInput").value.trim();
+if (currentQuery) {
+  const safeTerm = currentQuery.replace(/[+\-&|!(){}\[\]^"~*?:\\/]/g, " ");
+  query += ' AND title:(' + safeTerm + '*)';
+}
 
- }
+params.set("q", query);
+["identifier", "title", "year", "licenseurl"].forEach(field => {
+  params.append("fl[]", field);
+});
 
- loading = true;
+params.set("rows", "50");
+params.set("page", String(currentPage));
+params.set("output", "json");
 
- statusElement.textContent = "Ищем фильмы...";
+const response = await fetch(
+  "https://archive.org/advancedsearch.php?" + params.toString()
+);
 
- try {
+if (!response.ok) throw new Error("Ошибка загрузки архива");
 
-  const params = new URLSearchParams();
+const data = await response.json();
 
-  params.set("q",
+const results = (data.response?.docs || []).filter(movie =>
+  movie.identifier && isAllowedLicense(movie.licenseurl)
+);
 
-   'mediatype:movies AND (licenseurl:*publicdomain* OR licenseurl:*creativecommons.org/licenses/by/*)' +
-
-   (currentQuery ? ' AND title:(' + currentQuery.replace(/[+\-&|!(){}\[\]^"~*?:\\/]/g," ") + '*)' : '')
-
-  );
-
-  params.append("fl[]","identifier");
-
-  params.append("fl[]","title");
-
-  params.append("fl[]","year");
-
-  params.append("fl[]","licenseurl");
-
-  params.set("rows","24");
-
-  params.set("page",String(currentPage));
-
-  params.set("output","json");
-
-  const response = await fetch(API + "/advancedsearch.php?" + params);
-
-  if (!response.ok) throw new Error("Ошибка поиска");
-
-  const data = await response.json();
-
-  const results = data.response?.docs || [];
-
-  const valid = results.filter(movie =>
-
-   movie.identifier && isAllowedLicense(movie.licenseurl)
-
-  );
-
-  if (valid.length === 0 && currentPage === 1) {
-
-   statusElement.textContent = "Фильмы не найдены. Попробуй другой запрос.";
-
-  } else {
-
-   statusElement.textContent =
-
-    "Найдено результатов: " + (data.response?.numFound || 0);
-
-  }
-
-  valid.forEach(renderMovie);
-
-  document.getElementById("moreBtn").style.display =
-
-   data.response?.numFound > currentPage * 24 ? "inline-block" : "none";
-
- } catch (error) {
-
+if (results.length === 0 && currentPage === 1) {
   statusElement.textContent =
+    "Пока нет результатов. Попробуй поиск на английском.";
+} else {
+  statusElement.textContent =
+    "Найдено фильмов: " + (data.response?.numFound || 0);
+}
 
-   "Не удалось загрузить каталог. Проверь подключение к интернету и попробуй снова.";
+results.forEach(renderMovie);
 
-  console.error(error);
-
- } finally {
-
-  loading = false;
-
- }
-
+document.getElementById("moreBtn").style.display =
+  data.response?.numFound > currentPage * 50
+    ? "inline-block"
+    : "none";
+} catch (error) {
+console.error(error);
+statusElement.textContent =
+"Ошибка загрузки. Попробуй обновить страницу.";
+} finally {
+loading = false;
+}
 }
 
 function renderMovie(movie) {
