@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>FanCinema — Смотреть фильмы онлайн</title>
+
+<meta name="description" content="Бесплатная библиотека архивного кино">
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#090d16;color:#fff;font-family:Arial,sans-serif}
+
+header{height:70px;background:#111827;display:flex;align-items:center;
+
+justify-content:space-between;padding:0 6%;position:sticky;top:0;z-index:5}
+
+.logo{font-size:25px;font-weight:900;color:#e8b64b}
+
+.logo span{color:white}
+
+nav a{color:#ddd;text-decoration:none;margin-left:22px;font-size:14px}
+
+nav a:hover{color:#e8b64b}
+
+.hero{padding:65px 7%;background:linear-gradient(90deg,#101827,#17243b);
+
+}
+
+.hero h1{font-size:42px;margin:0 0 12px}
+
+.hero p{color:#b6c0d0;max-width:550px;line-height:1.6}
+
+.search{display:flex;gap:10px;max-width:600px;margin-top:25px}
+
+input{flex:1;min-width:0;padding:15px;border-radius:8px;border:1px solid #39465a;
+
+background:#0b1220;color:white;font-size:15px}
+
+button{border:0;border-radius:8px;background:#e8b64b;color:#171717;
+
+font-weight:bold;padding:14px 20px;cursor:pointer}
+
+button:hover{background:#ffd36e}
+
+main{padding:35px 6%}
+
+.section-title{font-size:25px;margin:0 0 8px}
+
+.subtitle{color:#9ba8ba;font-size:13px;margin-bottom:25px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:22px}
+
+.movie{background:#141d2b;border-radius:10px;overflow:hidden;cursor:pointer;
+
+transition:.2s;border:1px solid #202c3d}
+
+.movie:hover{transform:translateY(-5px);border-color:#e8b64b}
+
+.poster{height:245px;background:#202c3d;display:flex;align-items:center;
+
+justify-content:center;color:#8e9bad;text-align:center;padding:12px;
+
+background-size:cover;background-position:center}
+
+.movie-info{padding:13px}
+
+.movie-title{font-weight:bold;font-size:14px;line-height:1.4}
+
+.movie-year{color:#9ba8ba;font-size:12px;margin-top:7px}
+
+.watch{width:100%;margin-top:12px;padding:10px}
+
+.status{color:#aab5c5;margin:20px 0}
+
+#playerModal{display:none;position:fixed;inset:0;background:#000e;z-index:20;
+
+align-items:center;justify-content:center;padding:18px}
+
+.player-box{background:#111827;padding:20px;border-radius:12px;width:min(900px,100%)}
+
+.player-top{display:flex;justify-content:space-between;align-items:center;gap:15px}
+
+.player-top h2{font-size:19px}
+
+.close{background:#303b4d;color:white;padding:9px 14px}
+
+video{width:100%;max-height:65vh;background:#000;margin-top:12px}
+
+.details{font-size:12px;color:#aab5c5;line-height:1.6;margin-top:12px}
+
+footer{padding:30px;text-align:center;color:#8793a5;background:#111827;font-size:13px}
+
+@media(max-width:600px){
+
+ header{padding:0 4%}
+
+ nav a{margin-left:10px;font-size:12px}
+
+ .hero{padding:45px 5%}
+
+ .hero h1{font-size:32px}
+
+ main{padding:28px 4%}
+
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+ .poster{height:210px}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+ <div class="logo">FAN<span>CINEMA</span></div>
+
+ <nav>
+
+  <a href="#">Главная</a>
+
+  <a href="#catalog">Фильмы</a>
+
+ </nav>
+
+</header>
+
+<section class="hero">
+
+ <h1>Смотри кино бесплатно</h1>
+
+ <p>Открытая библиотека архивных фильмов. Ищи интересные фильмы и смотри доступные видеозаписи прямо на сайте.</p>
+
+ <div class="search">
+
+  <input id="searchInput" placeholder="Название фильма..." />
+
+  <button onclick="searchMovies()">Найти</button>
+
+ </div>
+
+</section>
+
+<main id="catalog">
+
+ <h2 class="section-title">Каталог фильмов</h2>
+
+ <div class="subtitle">Фильмы из открытой библиотеки Internet Archive</div>
+
+ <div id="status" class="status">Загружаем фильмы...</div>
+
+ <div id="movies" class="grid"></div>
+
+ <div style="text-align:center;margin:30px">
+
+  <button id="moreBtn" onclick="loadMore()">Показать ещё</button>
+
+ </div>
+
+</main>
+
+<div id="playerModal">
+
+ <div class="player-box">
+
+  <div class="player-top">
+
+   <h2 id="playerTitle">Фильм</h2>
+
+   <button class="close" onclick="closePlayer()">Закрыть ✕</button>
+
+  </div>
+
+  <video id="video" controls playsinline></video>
+
+  <div id="licenseInfo" class="details"></div>
+
+ </div>
+
+</div>
+
+<footer>
+
+ FanCinema · Открытая библиотека фильмов · Видео предоставляются Internet Archive
+
+</footer>
+
+<script>
+
+const API = "https://archive.org";
+
+let currentPage = 1;
+
+let currentQuery = "";
+
+let loading = false;
+
+const moviesElement = document.getElementById("movies");
+
+const statusElement = document.getElementById("status");
+
+function escapeHTML(value) {
+
+ return String(value ?? "").replace(/[&<>"']/g, char => ({
+
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+
+ }[char]));
+
+}
+
+function isAllowedLicense(license) {
+
+ return /publicdomain|creativecommons\.org\/licenses\/by\//i.test(
+
+  String(license || "")
+
+ );
+
+}
+
+async function searchMovies(reset = true) {
+
+ if (loading) return;
+
+ if (reset) {
+
+  currentPage = 1;
+
+  moviesElement.innerHTML = "";
+
+  currentQuery = document.getElementById("searchInput").value.trim();
+
+ }
+
+ loading = true;
+
+ statusElement.textContent = "Ищем фильмы...";
+
+ try {
+
+  const params = new URLSearchParams();
+
+  params.set("q",
+
+   'mediatype:movies AND (licenseurl:*publicdomain* OR licenseurl:*creativecommons.org/licenses/by/*)' +
+
+   (currentQuery ? ' AND title:(' + currentQuery.replace(/[+\-&|!(){}\[\]^"~*?:\\/]/g," ") + '*)' : '')
+
+  );
+
+  params.append("fl[]","identifier");
+
+  params.append("fl[]","title");
+
+  params.append("fl[]","year");
+
+  params.append("fl[]","licenseurl");
+
+  params.set("rows","24");
+
+  params.set("page",String(currentPage));
+
+  params.set("output","json");
+
+  const response = await fetch(API + "/advancedsearch.php?" + params);
+
+  if (!response.ok) throw new Error("Ошибка поиска");
+
+  const data = await response.json();
+
+  const results = data.response?.docs || [];
+
+  const valid = results.filter(movie =>
+
+   movie.identifier && isAllowedLicense(movie.licenseurl)
+
+  );
+
+  if (valid.length === 0 && currentPage === 1) {
+
+   statusElement.textContent = "Фильмы не найдены. Попробуй другой запрос.";
+
+  } else {
+
+   statusElement.textContent =
+
+    "Найдено результатов: " + (data.response?.numFound || 0);
+
+  }
+
+  valid.forEach(renderMovie);
+
+  document.getElementById("moreBtn").style.display =
+
+   data.response?.numFound > currentPage * 24 ? "inline-block" : "none";
+
+ } catch (error) {
+
+  statusElement.textContent =
+
+   "Не удалось загрузить каталог. Проверь подключение к интернету и попробуй снова.";
+
+  console.error(error);
+
+ } finally {
+
+  loading = false;
+
+ }
+
+}
+
+function renderMovie(movie) {
+
+ const card = document.createElement("article");
+
+ card.className = "movie";
+
+ const title = movie.title || movie.identifier;
+
+ const year = movie.year || "Год неизвестен";
+
+ const id = movie.identifier;
+
+ card.innerHTML = `
+
+  <div class="poster" id="poster-${escapeHTML(id)}">
+
+   <span>Загрузка постера...</span>
+
+  </div>
+
+  <div class="movie-info">
+
+   <div class="movie-title">${escapeHTML(title)}</div>
+
+   <div class="movie-year">${escapeHTML(year)}</div>
+
+   <button class="watch">Смотреть фильм</button>
+
+  </div>
+
+ `;
+
+ card.querySelector("button").addEventListener("click", () => playMovie(id));
+
+ card.addEventListener("click", event => {
+
+  if (event.target.tagName !== "BUTTON") playMovie(id);
+
+ });
+
+ moviesElement.appendChild(card);
+
+ loadPoster(id);
+
+}
+
+async function loadPoster(id) {
+
+ try {
+
+  const response = await fetch(
+
+   API + "/metadata/" + encodeURIComponent(id) + "/metadata"
+
+  );
+
+  if (!response.ok) return;
+
+  const metadata = await response.json();
+
+  const poster = metadata?.files?.find(file =>
+
+   /_thumb\.(jpg|jpeg|png)$/i.test(file.name)
+
+  );
+
+  const element = document.getElementById("poster-" + id);
+
+  if (poster && element) {
+
+   element.style.backgroundImage =
+
+    `url("${API}/download/${encodeURIComponent(id)}/${encodeURIComponent(poster.name)}")`;
+
+   element.innerHTML = "";
+
+  } else if (element) {
+
+   element.textContent = "FAN CINEMA";
+
+  }
+
+ } catch {
+
+  const element = document.getElementById("poster-" + id);
+
+  if (element) element.textContent = "FAN CINEMA";
+
+ }
+
+}
+
+async function playMovie(id) {
+
+ const modal = document.getElementById("playerModal");
+
+ const video = document.getElementById("video");
+
+ const title = document.getElementById("playerTitle");
+
+ const info = document.getElementById("licenseInfo");
+
+ modal.style.display = "flex";
+
+ title.textContent = "Загружаем фильм...";
+
+ video.pause();
+
+ video.removeAttribute("src");
+
+ video.load();
+
+ info.textContent = "";
+
+ try {
+
+  const response = await fetch(
+
+   API + "/metadata/" + encodeURIComponent(id)
+
+  );
+
+  if (!response.ok) throw new Error("Не удалось получить данные");
+
+  const data = await response.json();
+
+  const metadata = data.metadata || {};
+
+  const license = metadata.licenseurl || "";
+
+  title.textContent = metadata.title || id;
+
+  if (!isAllowedLicense(license)) {
+
+   throw new Error("Лицензия не подтверждена для этого сайта.");
+
+  }
+
+  const files = (data.files || [])
+
+   .filter(file =>
+
+    file.name &&
+
+    /\.(mp4|webm|ogv)$/i.test(file.name) &&
+
+    !file.name.includes("/")
+
+   )
+
+   .sort((a,b) => (Number(b.height)||0) - (Number(a.height)||0));
+
+  if (!files.length) {
+
+   throw new Error("Подходящий видеофайл не найден.");
+
+  }
+
+  const file = files[0];
+
+  video.src = API + "/download/" +
+
+   encodeURIComponent(id) + "/" + encodeURIComponent(file.name);
+
+  video.load();
+
+  info.innerHTML =
+
+   'Указанная лицензия: <a target="_blank" rel="noopener" href="' +
+
+   escapeHTML(license) + '" style="color:#e8b64b">проверить лицензию</a>' +
+
+   '<br><a target="_blank" rel="noopener" href="' +
+
+   API + '/details/' + encodeURIComponent(id) +
+
+   '" style="color:#e8b64b">Страница фильма в Internet Archive</a>' +
+
+   '<br>Перед публикацией проверь, что лицензия действительно разрешает такое использование.';
+
+ } catch (error) {
+
+  title.textContent = "Фильм недоступен";
+
+  info.textContent = error.message;
+
+ }
+
+}
+
+function closePlayer() {
+
+ const video = document.getElementById("video");
+
+ video.pause();
+
+ video.removeAttribute("src");
+
+ video.load();
+
+ document.getElementById("playerModal").style.display = "none";
+
+}
+
+function loadMore() {
+
+ currentPage++;
+
+ searchMovies(false);
+
+}
+
+document.getElementById("searchInput").addEventListener("keydown", event => {
+
+ if (event.key === "Enter") searchMovies();
+
+});
+
+searchMovies();
+
+</script>
+
+</body>
+
+</html>
